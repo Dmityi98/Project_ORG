@@ -5,7 +5,7 @@
   --quest-paper: #f0e7d2;
   --quest-brick: #9b392e;
   --quest-line: #bbae91;
-  inset: 14px;
+  inset: 14px 14px 25px;
   width: auto;
   padding: 0;
   color: var(--quest-ink);
@@ -202,7 +202,7 @@
 .quest-word { display: grid; gap: 5px; padding: 12px 14px; border: 1px solid var(--quest-line); }
 .quest-word strong { font: 700 clamp(26px, 4vw, 44px) var(--display); }
 @media (max-width: 760px) {
-  .panel.city-panel { inset: 8px; }
+  .panel.city-panel { inset: 8px 8px 33px; }
   .quest-cover { min-height: 240px; }
   .quest-cover-content, .quest-inner { padding-inline: 14px; }
   .quest-order li { padding: 6px; gap: 5px; }
