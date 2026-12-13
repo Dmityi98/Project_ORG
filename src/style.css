@@ -44,6 +44,7 @@ button svg { flex-shrink: 0; }
   max-width: 2000px;
   margin: 0 auto;
 }
+.layout[hidden] { display: none; }
 
 .sidebar { display: flex; flex-direction: column; align-items: stretch; min-width: 0; padding: 41px 0 34px; }
 .brand { display: flex; align-items: center; gap: 13px; padding: 0; width: fit-content; text-align: left; background: none; border: 0; }
@@ -113,47 +114,17 @@ button svg { flex-shrink: 0; }
 }
 .map-header h1 { margin: 0; font: 600 29px/1.1 var(--display); }
 
-.cta {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 19px;
-  min-height: 45px;
-  padding: 10px 15px;
-  border: 1px solid transparent;
-  background: var(--lime);
-  color: var(--ink);
-  font: 700 11px var(--mono);
-  text-transform: uppercase;
-}
-.cta:hover { background: #f5f8d1; border-color: #52603a; }
-.start-quest {
-  display: flex;
-  justify-content: space-between;
-  width: 100%;
-  margin-top: 13px;
-  border-color: #ab8a52;
-  background: #e7ce9e;
-  color: #2b3026;
-  text-align: left;
-}
-.start-quest:hover { border-color: #7e633b; background: #f1deb7; }
-
 .panel { position: absolute; z-index: 4; top: 75px; right: 15px; bottom: 25px; width: min(420px, calc(100% - 30px)); overflow: auto; padding: 26px; background: var(--paper); box-shadow: 0 12px 40px #0005; }
 .panel small { font: 10px var(--mono); letter-spacing: .08em; }
 .panel h2 { font-size: 30px; line-height: 1.1; margin: 17px 0; }
 .panel p { line-height: 1.6; }
 .panel a { color: #354d35; }
 .close { float: right; background: none; border: 0; font-size: 29px; line-height: 1; }
-.option { display: flex; justify-content: space-between; width: 100%; padding: 13px 8px; background: none; border: 0; border-bottom: 1px solid #aebbb0; text-align: left; }
-.option:hover { background: #cdd8c8; }
-.option.correct { background: #c5db9c; }
-.option.wrong { background: #e5bdb1; }
-.place { font-family: var(--mono); }
 
 .guide-photo { margin: 16px 0 20px; }
 .guide-photo img { display: block; width: 100%; max-height: 290px; object-fit: contain; background: #d8ded1; }
 .guide-photo figcaption { margin-top: 5px; color: var(--muted); font-size: 11px; line-height: 1.4; }
+.guide-city { margin-top: 24px; padding-top: 4px; border-top: 1px solid var(--rule); }
 
 @media (max-width: 1050px) {
   .sidebar-message { font-size: clamp(34px, 4.55vw, 51px); }
@@ -168,8 +139,7 @@ button svg { flex-shrink: 0; }
   .nav-arrow, .legend, .sidebar-message, .side-caption { display: none; }
   .side-bottom { margin: 13px 0 1px; padding: 0; }
   .progress progress { margin-top: 6px; }
-  .stage { grid-template-rows: 45px max(510px, calc(100svh - 246px)); padding-bottom: 12px; }
+  .stage { grid-template-rows: 45px max(510px, calc(100svh - 195px)); padding-bottom: 12px; }
   .map-header h1 { font-size: 23px; }
-  .start-quest { min-height: 40px; margin-top: 9px; }
   .panel { inset: 58px 8px 33px; width: auto; padding: 19px; }
 }

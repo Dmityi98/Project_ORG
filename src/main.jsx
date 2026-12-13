@@ -3,14 +3,23 @@ import { createRoot } from 'react-dom/client';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import AtlasMap from './AtlasMap';
-import CityQuest, { loadQuestProgress } from './CityQuest';
 import RegionGuide from './RegionGuide';
-import { missions, stations } from './stations';
+import StoryEdition from './StoryEdition';
+import { readLegacyStamps, useStoryProgress } from './storyProgress';
+import { stations } from './stations';
 
-function isComplete(station, done, cityProgress) {
-  return station.quest
-    ? cityProgress[station.id] === station.quest.tasks.length
-    : done.includes(station.mission);
+function readRoute() {
+  const [view, id, page] = window.location.hash.slice(1).split('/');
+  if (view === 'story') {
+    const station = stations.find((entry) => entry.id === id);
+    if (station) {
+      const index = Number(page) - 1;
+      const chapter = Number.isInteger(index) && index >= 0 && index < station.story.chapters.length ? index : undefined;
+      return { view, station, chapter };
+    }
+  }
+  if (view === 'guide') return { view };
+  return { view: 'map' };
 }
 
 const navigation = [
@@ -24,7 +33,6 @@ function Icon({ name, size = 20 }) {
     compass: 'M12 1v4m0 14v4M1 12h4m14 0h4M12 5a7 7 0 1 0 0 14 7 7 0 0 0 0-14Zm3.5 3.5-2 5-5 2 2-5 5-2Z',
     map: 'm3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16',
     info: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18Zm0 8v5m0-8v.1',
-    arrow: 'M5 19 19 5M8 5h11v11',
   };
   return (
     <svg aria-hidden="true" width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
@@ -34,83 +42,62 @@ function Icon({ name, size = 20 }) {
 }
 
 function App() {
-  const [view, setView] = useState('map');
-  const [active, setActive] = useState(stations[0]);
-  const [answer, setAnswer] = useState(null);
-  const [started, setStarted] = useState(false);
-  const [done, setDone] = useState(() => {
-    try {
-      const stored = JSON.parse(localStorage.getItem('exp52') || '[]');
-      return Array.isArray(stored) ? [...new Set(stored.filter((value) => Number.isInteger(value) && value >= 0))] : [];
-    } catch {
-      return [];
-    }
-  });
-  const [cityProgress, setCityProgress] = useState(loadQuestProgress);
+  const [{ view, station, chapter }, setRoute] = useState(readRoute);
+  const reading = view === 'story';
+  const [atlasVisited, setAtlasVisited] = useState(!reading);
+  const [legacyStamps] = useState(readLegacyStamps);
+  const [progress, setProgress] = useStoryProgress();
   const panel = useRef(null);
-  const panelTrigger = useRef(null);
-  const startButton = useRef(null);
-  const mapButton = useRef(null);
+  const atlasTrigger = useRef(null);
 
   useEffect(() => {
-    try {
-      localStorage.setItem('exp52', JSON.stringify(done));
-    } catch {
-      // Progress still works for the current visit when storage is disabled.
-    }
-  }, [done]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem('exp52-city-quests', JSON.stringify(cityProgress));
-    } catch {
-      // Progress remains available for the current visit.
-    }
-  }, [cityProgress]);
-
-  useEffect(() => {
-    if (view !== 'map') {
-      panel.current?.scrollTo(0, 0);
-      panel.current?.focus();
-    }
-  }, [view, active]);
-
-  const open = useCallback((station) => {
-    if (!panel.current) panelTrigger.current = document.activeElement;
-    setActive(station);
-    setAnswer(null);
-    setStarted(true);
-    setView('mission');
+    function navigate() { setRoute(readRoute()); }
+    window.addEventListener('hashchange', navigate);
+    return () => window.removeEventListener('hashchange', navigate);
   }, []);
 
-  function closePanel() {
-    setView('map');
-    requestAnimationFrame(() => {
-      const trigger = panelTrigger.current;
-      (trigger?.isConnected ? trigger : startButton.current ?? mapButton.current)?.focus({ preventScroll: true });
-    });
-  }
+  useEffect(() => {
+    if (!reading) setAtlasVisited(true);
+    if (view === 'guide') {
+      panel.current?.scrollTo(0, 0);
+      panel.current?.focus();
+    } else if (view === 'map') {
+      window.scrollTo(0, 0);
+      atlasTrigger.current?.focus({ preventScroll: true });
+    }
+  }, [reading, view]);
 
-  const completed = useMemo(() => stations.filter((station) => isComplete(station, done, cityProgress)).map(({ id }) => id), [done, cityProgress]);
-  const next = stations.find((station) => !completed.includes(station.id));
-  const completedCount = completed.length;
-  const mission = missions[active.mission];
-  const questView = view === 'mission' && active.quest;
-  const nextStation = stations[active.number];
+  useEffect(() => {
+    const title = station?.story.title ?? (view === 'guide' ? 'Путеводитель' : null);
+    document.title = title ? `${title} — Экспедиция 52` : 'Экспедиция 52 — Нижегородская область';
+  }, [station, view]);
 
-  return (
-    <main className="layout">
+  const open = useCallback((station) => {
+    atlasTrigger.current = document.activeElement;
+    window.location.hash = `story/${station.id}`;
+  }, []);
+
+  const recordProgress = useCallback((id, count) => {
+    setProgress((current) => count > (current[id] || 0) ? { ...current, [id]: count } : current);
+  }, [setProgress]);
+
+  const completed = useMemo(() => stations.filter(({ id, story, legacyMission }) =>
+    progress[id] === story.chapters.length || legacyStamps.includes(legacyMission)
+  ).map(({ id }) => id), [progress, legacyStamps]);
+
+  return <>
+    {(!reading || atlasVisited) && <main className="layout" hidden={reading}>
       <aside className="sidebar">
-        <button className="brand" onClick={() => setView('map')}>
+        <button className="brand" onClick={() => { window.location.hash = 'map'; }}>
           <Icon name="compass" size={36} />
           <span><b>ЭКСПЕДИЦИЯ / 52</b><small>ПОЛЕВОЙ АТЛАС</small></span>
         </button>
 
         <nav aria-label="Разделы экспедиции">
           {navigation.map(([key, icon, label]) => (
-            <button key={key} ref={key === 'map' ? mapButton : undefined} className={view === key ? 'selected' : ''} aria-current={view === key ? 'page' : undefined} onClick={(event) => {
-              if (key === 'guide') panelTrigger.current = event.currentTarget;
-              setView(key);
+            <button key={key} className={view === key ? 'selected' : ''} aria-current={view === key ? 'page' : undefined} onClick={(event) => {
+              atlasTrigger.current = event.currentTarget;
+              window.location.hash = key;
             }}>
               <Icon name={icon} />
               <span>{label}</span>
@@ -124,21 +111,17 @@ function App() {
           <div><span className="legend-boundary" aria-hidden="true" />Граница области</div>
           <div><span className="legend-water" aria-hidden="true" />Реки и водоёмы</div>
           <div><span className="legend-road" aria-hidden="true" />Главные дороги</div>
-          <div><span className="legend-circle" aria-hidden="true">01</span>Станция квеста</div>
+          <div><span className="legend-circle" aria-hidden="true">01</span>Станция с рассказом</div>
           <div><span className="legend-circle legend-complete" aria-hidden="true">✓</span>Станция пройдена</div>
         </div>
 
         <div className="side-bottom">
           <div className="progress">
-            <label htmlFor="expedition-progress">ПРОГРЕСС КВЕСТА <b>{format(completedCount)} / {format(stations.length)}</b></label>
-            <progress id="expedition-progress" value={completedCount} max={stations.length} />
+            <label htmlFor="expedition-progress">ОТМЕТКИ ЭКСПЕДИЦИИ <b>{format(completed.length)} / {format(stations.length)}</b></label>
+            <progress id="expedition-progress" value={completed.length} max={stations.length} />
           </div>
-          {next && <button className="cta start-quest" ref={startButton} onClick={() => open(next)}>
-            {started || completedCount ? 'Продолжить экспедицию' : 'Начать экспедицию'}
-            <Icon name="arrow" size={16} />
-          </button>}
           <p className="sidebar-message">ТЕРРИТОРИЯ<br />ОТКРЫТИЙ.</p>
-          <p className="side-caption">ОБРАЗОВАТЕЛЬНЫЙ КВЕСТ<br />ПО НИЖЕГОРОДСКОЙ ОБЛАСТИ</p>
+          <p className="side-caption">ИНТЕРАКТИВНЫЕ ИСТОРИИ<br />НИЖЕГОРОДСКОЙ ОБЛАСТИ</p>
         </div>
       </aside>
 
@@ -148,35 +131,18 @@ function App() {
         </header>
 
         <AtlasMap stations={stations} completed={completed} onOpen={open}>
-          {view !== 'map' && (
-            <article tabIndex={-1} ref={panel} className={questView ? 'panel city-panel' : 'panel'} aria-labelledby="panel-title" onKeyDown={(event) => event.key === 'Escape' && closePanel()}>
-              <button className="close" onClick={closePanel} aria-label="Закрыть">×</button>
-              {questView && <CityQuest key={active.id} quest={active.quest} number={format(active.number)}
-                completed={cityProgress[active.id] || 0}
-                onProgress={(completed) => setCityProgress((current) => ({ ...current, [active.id]: Math.max(current[active.id] || 0, completed) }))}
-                onMap={closePanel} />}
-              {view === 'mission' && mission && <>
-                <small>СТАНЦИЯ {format(active.number)} / {format(stations.length)} · {mission.theme}</small>
-                <h2 id="panel-title">{mission.title}</h2>
-                <p className="place">⌖ {active.city}</p>
-                <p>{mission.description}</p>
-                <h3>{mission.question}</h3>
-                {mission.options.map((option, index) => (
-                  <button key={option} className={'option ' + (answer === index ? index === mission.answer ? 'correct' : 'wrong' : '')} onClick={() => {
-                    setAnswer(index);
-                    if (index === mission.answer) setDone((current) => current.includes(active.mission) ? current : [...current, active.mission]);
-                  }}>{option}</button>
-                ))}
-                {answer !== null && <p role="status">{answer === mission.answer ? 'Верно! Печать получена.' : 'Попробуй ещё раз.'}</p>}
-                {answer === mission.answer && <button className="cta" onClick={() => nextStation ? open(nextStation) : closePanel()}>Далее ↗</button>}
-              </>}
-              {view === 'guide' && <RegionGuide />}
+          {view === 'guide' && (
+            <article tabIndex={-1} ref={panel} className="panel" aria-labelledby="panel-title"
+              onKeyDown={(event) => { if (event.key === 'Escape') window.location.hash = 'map'; }}>
+              <button className="close" onClick={() => { window.location.hash = 'map'; }} aria-label="Закрыть">×</button>
+              <RegionGuide />
             </article>
           )}
         </AtlasMap>
       </section>
-    </main>
-  );
+    </main>}
+    {reading && <StoryEdition station={station} chapter={chapter} saved={progress[station.id] || 0} onProgress={recordProgress} />}
+  </>;
 }
 
 createRoot(document.getElementById('root')).render(<App />);
