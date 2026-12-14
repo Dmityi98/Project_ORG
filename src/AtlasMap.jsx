@@ -116,7 +116,8 @@ export default function AtlasMap({ stations, completed, onOpen, children }) {
           const finished = ids.includes(entry.station.id);
           entry.badge.classList.toggle('is-complete', finished);
           entry.badge.textContent = finished ? '✓' : entry.number;
-          entry.marker.getElement()?.setAttribute('aria-description', finished ? 'Станция пройдена' : 'Станция с рассказом');
+          const description = entry.station.story ? 'Станция с рассказом' : 'Станция с заданием';
+          entry.marker.getElement()?.setAttribute('aria-description', finished ? 'Станция пройдена' : description);
         }
       },
       setSatellite(enabled) {

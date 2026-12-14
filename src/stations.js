@@ -1,7 +1,26 @@
-import { regionalStories } from './regionalStories';
+import { cityQuests } from './cityQuests';
 import { volgaStories } from './volgaStories';
 
-const stories = { ...regionalStories, ...volgaStories };
+const quizzes = {
+  nizhny: {
+    theme: 'География',
+    title: 'На слиянии великих рек',
+    description: 'Нижний Новгород расположен у слияния двух крупных рек.',
+    question: 'Какие реки здесь соединяются?',
+    options: ['Волга и Ока', 'Дон и Волга', 'Кама и Ока'],
+    answer: 0,
+    source: { label: 'История Стрелки', url: 'https://irgsno.ru/strelka/issledovanie' },
+  },
+  kerzhensky: {
+    theme: 'Ресурсы',
+    title: 'Природный капитал',
+    description: 'Заповедник охраняет лесные и болотные экосистемы.',
+    question: 'Что является основной задачей заповедника?',
+    options: ['Добыча сырья', 'Охрана природы', 'Строительство'],
+    answer: 1,
+    source: { label: 'Керженский заповедник', url: 'https://kerzhenskiy.ru/place/kerzhenskij-zapovednik/' },
+  },
+};
 
 // Старые числовые идентификаторы нужны для отметок экспедиции в localStorage.
 export const stations = [
@@ -14,5 +33,7 @@ export const stations = [
 ].map((station, index) => ({
   ...station,
   number: index + 1,
-  story: stories[station.id],
+  quiz: quizzes[station.id],
+  quest: cityQuests[station.id],
+  story: volgaStories[station.id],
 }));

@@ -120,6 +120,20 @@ button svg { flex-shrink: 0; }
 .panel p { line-height: 1.6; }
 .panel a { color: #354d35; }
 .close { float: right; background: none; border: 0; font-size: 29px; line-height: 1; }
+.panel .place { font-family: var(--mono); }
+.panel .option { display: flex; justify-content: space-between; width: 100%; padding: 13px 8px; background: none; border: 0; border-bottom: 1px solid #aebbb0; text-align: left; }
+.panel .option:hover { background: #cdd8c8; }
+.panel .option.correct { background: #c5db9c; }
+.panel .option.wrong { background: #e5bdb1; }
+.panel .cta {
+  min-height: 45px;
+  padding: 10px 15px;
+  border: 1px solid transparent;
+  background: var(--lime);
+  font: 700 11px var(--mono);
+  text-transform: uppercase;
+}
+.panel .cta:hover { background: #f5f8d1; border-color: #52603a; }
 
 .guide-photo { margin: 16px 0 20px; }
 .guide-photo img { display: block; width: 100%; max-height: 290px; object-fit: contain; background: #d8ded1; }

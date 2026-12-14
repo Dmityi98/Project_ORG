@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client';
 import 'leaflet/dist/leaflet.css';
 import './style.css';
 import AtlasMap from './AtlasMap';
+import CityQuest from './CityQuest';
+import { Source } from './QuestMedia';
 import RegionGuide from './RegionGuide';
-import StoryEdition from './StoryEdition';
-import { readLegacyStamps, useStoryProgress } from './storyProgress';
+import VolgaStory from './VolgaStory';
+import { progressLimit, useLegacyStamps, useStoryProgress } from './storyProgress';
 import { stations } from './stations';
 
 function readRoute() {
@@ -14,7 +16,7 @@ function readRoute() {
     const station = stations.find((entry) => entry.id === id);
     if (station) {
       const index = Number(page) - 1;
-      const chapter = Number.isInteger(index) && index >= 0 && index < station.story.chapters.length ? index : undefined;
+      const chapter = Number.isInteger(index) && index >= 0 && index < station.story?.chapters.length ? index : undefined;
       return { view, station, chapter };
     }
   }
@@ -41,14 +43,40 @@ function Icon({ name, size = 20 }) {
   );
 }
 
+function StationQuiz({ station, onPass, onNext }) {
+  const [answer, setAnswer] = useState(null);
+  const { quiz } = station;
+  const correct = answer === quiz.answer;
+
+  return <>
+    <small>СТАНЦИЯ {format(station.number)} / {format(stations.length)} · {quiz.theme}</small>
+    <h2 id="panel-title">{quiz.title}</h2>
+    <p className="place">⌖ {station.city}</p>
+    <p>{quiz.description}</p>
+    <h3>{quiz.question}</h3>
+    {quiz.options.map((option, index) => (
+      <button key={option} type="button" className={`option${answer === index ? correct ? ' correct' : ' wrong' : ''}`}
+        onClick={() => {
+          setAnswer(index);
+          if (index === quiz.answer) onPass(station.legacyMission);
+        }}>{option}</button>
+    ))}
+    {answer !== null && <p role="status">{correct ? 'Верно! Печать получена.' : 'Попробуй ещё раз.'}</p>}
+    {correct && <button className="cta" type="button" onClick={onNext}>Далее ↗</button>}
+    <p><Source source={quiz.source} /></p>
+  </>;
+}
+
 function App() {
   const [{ view, station, chapter }, setRoute] = useState(readRoute);
-  const reading = view === 'story';
+  const reading = Boolean(station?.story);
+  const showPanel = view !== 'map' && !reading;
   const [atlasVisited, setAtlasVisited] = useState(!reading);
-  const [legacyStamps] = useState(readLegacyStamps);
+  const [legacyStamps, recordStamp] = useLegacyStamps();
   const [progress, setProgress] = useStoryProgress();
   const panel = useRef(null);
   const atlasTrigger = useRef(null);
+  const mapButton = useRef(null);
 
   useEffect(() => {
     function navigate() { setRoute(readRoute()); }
@@ -58,44 +86,49 @@ function App() {
 
   useEffect(() => {
     if (!reading) setAtlasVisited(true);
-    if (view === 'guide') {
+    if (showPanel) {
       panel.current?.scrollTo(0, 0);
       panel.current?.focus();
     } else if (view === 'map') {
       window.scrollTo(0, 0);
-      atlasTrigger.current?.focus({ preventScroll: true });
+      const trigger = atlasTrigger.current;
+      (trigger?.isConnected ? trigger : mapButton.current)?.focus({ preventScroll: true });
     }
-  }, [reading, view]);
+  }, [reading, showPanel, station, view]);
 
   useEffect(() => {
-    const title = station?.story.title ?? (view === 'guide' ? 'Путеводитель' : null);
+    const title = station?.story?.title ?? station?.quest?.title ?? station?.quiz?.title ?? (view === 'guide' ? 'Путеводитель' : null);
     document.title = title ? `${title} — Экспедиция 52` : 'Экспедиция 52 — Нижегородская область';
   }, [station, view]);
 
   const open = useCallback((station) => {
-    atlasTrigger.current = document.activeElement;
+    if (!panel.current) atlasTrigger.current = document.activeElement;
     window.location.hash = `story/${station.id}`;
   }, []);
+
+  function closePanel() {
+    window.location.hash = 'map';
+  }
 
   const recordProgress = useCallback((id, count) => {
     setProgress((current) => count > (current[id] || 0) ? { ...current, [id]: count } : current);
   }, [setProgress]);
 
-  const completed = useMemo(() => stations.filter(({ id, story, legacyMission }) =>
-    progress[id] === story.chapters.length || legacyStamps.includes(legacyMission)
+  const completed = useMemo(() => stations.filter((entry) =>
+    progress[entry.id] === progressLimit(entry) || legacyStamps.includes(entry.legacyMission)
   ).map(({ id }) => id), [progress, legacyStamps]);
 
   return <>
     {(!reading || atlasVisited) && <main className="layout" hidden={reading}>
       <aside className="sidebar">
-        <button className="brand" onClick={() => { window.location.hash = 'map'; }}>
+        <button className="brand" onClick={closePanel}>
           <Icon name="compass" size={36} />
           <span><b>ЭКСПЕДИЦИЯ / 52</b><small>ПОЛЕВОЙ АТЛАС</small></span>
         </button>
 
         <nav aria-label="Разделы экспедиции">
           {navigation.map(([key, icon, label]) => (
-            <button key={key} className={view === key ? 'selected' : ''} aria-current={view === key ? 'page' : undefined} onClick={(event) => {
+            <button key={key} ref={key === 'map' ? mapButton : undefined} className={view === key ? 'selected' : ''} aria-current={view === key ? 'page' : undefined} onClick={(event) => {
               atlasTrigger.current = event.currentTarget;
               window.location.hash = key;
             }}>
@@ -111,7 +144,7 @@ function App() {
           <div><span className="legend-boundary" aria-hidden="true" />Граница области</div>
           <div><span className="legend-water" aria-hidden="true" />Реки и водоёмы</div>
           <div><span className="legend-road" aria-hidden="true" />Главные дороги</div>
-          <div><span className="legend-circle" aria-hidden="true">01</span>Станция с рассказом</div>
+          <div><span className="legend-circle" aria-hidden="true">01</span>Станция экспедиции</div>
           <div><span className="legend-circle legend-complete" aria-hidden="true">✓</span>Станция пройдена</div>
         </div>
 
@@ -131,17 +164,20 @@ function App() {
         </header>
 
         <AtlasMap stations={stations} completed={completed} onOpen={open}>
-          {view === 'guide' && (
-            <article tabIndex={-1} ref={panel} className="panel" aria-labelledby="panel-title"
-              onKeyDown={(event) => { if (event.key === 'Escape') window.location.hash = 'map'; }}>
-              <button className="close" onClick={() => { window.location.hash = 'map'; }} aria-label="Закрыть">×</button>
-              <RegionGuide />
+          {showPanel && (
+            <article key={station?.id ?? view} tabIndex={-1} ref={panel} className={station?.quest ? 'panel city-panel' : 'panel'}
+              aria-labelledby="panel-title" onKeyDown={(event) => { if (event.key === 'Escape') closePanel(); }}>
+              <button className="close" onClick={closePanel} aria-label="Закрыть">×</button>
+              {view === 'guide' && <RegionGuide />}
+              {station?.quiz && <StationQuiz station={station} onPass={recordStamp} onNext={() => open(stations[station.number])} />}
+              {station?.quest && <CityQuest quest={station.quest} number={format(station.number)}
+                completed={progress[station.id] || 0} onProgress={(count) => recordProgress(station.id, count)} onMap={closePanel} />}
             </article>
           )}
         </AtlasMap>
       </section>
     </main>}
-    {reading && <StoryEdition station={station} chapter={chapter} saved={progress[station.id] || 0} onProgress={recordProgress} />}
+    {reading && <VolgaStory key={station.id} station={station} chapter={chapter} saved={progress[station.id] || 0} onProgress={recordProgress} />}
   </>;
 }
 
